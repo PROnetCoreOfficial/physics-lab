@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>斜面運動 | 互動物理實驗室</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .header {
+            width: 100%;
+            padding: 15px 30px;
+            background: #fff;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            display: flex;
+            align-items: center;
+            box-sizing: border-box;
+        }
+        .back-btn {
+            text-decoration: none;
+            color: #003380;
+            font-weight: bold;
+            padding: 8px 16px;
+            border: 2px solid #003380;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+        .back-btn:hover { background: #003380; color: #fff; }
+        .header h2 { margin: 0 auto; color: #333; transform: translateX(-40px); }
+        
+        .container {
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            margin: 30px 10px;
+            max-width: 900px;
+            width: 95%;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto 20px auto;
+            background-color: #eaf2f8;
+            border: 1px solid #bdc3c7;
+            border-radius: 5px;
+        }
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            background-color: #ecf0f1;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            flex: 1;
+            min-width: 250px;
+            margin: 0 10px;
+        }
+        .control-item { display: flex; flex-direction: column; }
+        .control-item label { font-weight: bold; margin-bottom: 5px; color: #2c3e50; }
+        
+        .action-buttons {
+            display: flex;
+            gap: 15px;
+            align-items: flex-end;
+            justify-content: center;
+            flex: 1;
+        }
+        button {
+            padding: 12px 25px;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        #startBtn { background-color: #003380; color: white; }
+        #startBtn:hover { background-color: #002255; }
+        #resetBtn { background-color: #e74c3c; color: white; }
+        #resetBtn:hover { background-color: #c0392b; }
+        button:disabled { background-color: #95a5a6; cursor: not-allowed; }
+
+        .dashboard {
+            display: flex;
+            justify-content: space-around;
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            padding: 20px;
+            border-radius: 8px;
+            font-size: 18px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .data-item span { font-weight: bold; color: #f1c40f; font-family: monospace; font-size: 1.2em;}
+        
+        footer {
+            margin-top: auto;
+            text-align: center;
+            padding: 20px;
+            width: 100%;
+            background: #fff;
+            color: #666;
+            font-size: 0.9em;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+        footer img { height: 25px; margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <a href="index.html" class="back-btn">← 返回主畫面</a>
+        <h2>斜面運動物理模擬</h2>
+    </div>
+
+    <div class="container">
+        <canvas id="simCanvas" width="800" height="350"></canvas>
+
+        <div class="controls">
+            <div class="control-group">
+                <div class="control-item">
+                    <label for="angleSlider">斜面角度 (θ): <span id="angleVal">30</span>°</label>
+                    <input type="range" id="angleSlider" min="10" max="60" value="30">
+                </div>
+                <div class="control-item">
+                    <label for="muSlider">動摩擦係數 (μ_k): <span id="muVal">0.10</span></label>
+                    <input type="range" id="muSlider" min="0" max="0.5" step="0.05" value="0.1">
+                </div>
+            </div>
+            
+            <div class="action-buttons">
+                <button id="startBtn">開始運動</button>
+                <button id="resetBtn">重置</button>
+            </div>
+        </div>
+
+        <div class="dashboard">
+            <div class="data-item">時間 (t): <span id="timeDisplay">0.00</span> s</div>
+            <div class="data-item">加速度 (a): <span id="accelDisplay">0.00</span> m/s²</div>
+            <div class="data-item">瞬時速度 (v): <span id="velDisplay">0.00</span> m/s</div>
+        </div>
+    </div>
+
+    <footer>
+        <img src="logo.png" alt="PROnet Logo">
+        <div>Designed By PRO with Gemini 3 in Macau</div>
+        <div>&copy; 2026 PROnet. All rights reserved.</div>
+    </footer>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // 物理常數與變數
+        const g = 9.81; 
+        let theta = 30; // 角度
+        let mu = 0.1;   // 摩擦係數
+        let t = 0;
+        let isAnimating = false;
+        let a = 0; // 加速度
+        let v = 0; // 速度
+        let s = 0; // 位移 (像素比例)
+        
+        // 繪圖參數
+        const slopeLength = 600; // 斜面斜邊長度
+        const pixelPerMeter = 50; // 1米 = 50像素 (用於縮放視覺)
+        const boxSize = 40;
+
+        // DOM 元素
+        const angleSlider = document.getElementById('angleSlider');
+        const muSlider = document.getElementById('muSlider');
+        const angleVal = document.getElementById('angleVal');
+        const muVal = document.getElementById('muVal');
+        const startBtn = document.getElementById('startBtn');
+        const resetBtn = document.getElementById('resetBtn');
+
+        function calculatePhysics() {
+            let rad = theta * Math.PI / 180;
+            // a = g(sinθ - μcosθ)
+            a = g * (Math.sin(rad) - mu * Math.cos(rad));
+            if (a < 0) a = 0; // 若摩擦力大於下滑力，物體不動
+            document.getElementById('accelDisplay').innerText = a.toFixed(2);
+        }
+
+        function drawScene() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            let rad = theta * Math.PI / 180;
+
+            // 計算斜面頂點 (改為從左上至右下)
+            let baseLength = slopeLength * Math.cos(rad);
+            let height = slopeLength * Math.sin(rad);
+
+            let topX = 100; // 頂端 X
+            let topY = 300 - height; // 頂端 Y
+            let botX = 100 + baseLength; // 底部 X
+            let botY = 300; // 底部 Y
+
+            // 畫地面
+            ctx.beginPath();
+            ctx.moveTo(0, botY);
+            ctx.lineTo(canvas.width, botY);
+            ctx.strokeStyle = '#7f8c8d';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            // 畫斜面 (直角三角形)
+            ctx.beginPath();
+            ctx.moveTo(topX, topY); // 頂點
+            ctx.lineTo(topX, botY); // 直角點
+            ctx.lineTo(botX, botY); // 底部端點
+            ctx.closePath();
+            ctx.fillStyle = '#bdc3c7';
+            ctx.fill();
+            ctx.strokeStyle = '#95a5a6';
+            ctx.stroke();
+
+            // 畫物體 (方塊)
+            ctx.save();
+            // 將畫布原點移動到斜面頂端
+            ctx.translate(topX, topY); 
+            // 順時針旋轉畫布，讓 X 軸沿著斜面向下
+            ctx.rotate(rad);
+            
+            // s 是實際位移(米)，轉換為像素
+            let pixelShift = s * pixelPerMeter;
+            // 確保方塊不會掉出斜面 (如果超過長度就停住)
+            if (pixelShift > slopeLength - boxSize) {
+                pixelShift = slopeLength - boxSize;
+                isAnimating = false;
+                startBtn.innerText = "已到達底端";
+            }
+
+            ctx.fillStyle = '#e74c3c';
+            // 在旋轉後的坐標系上畫圖：沿正 X 軸移動，Y 軸往上偏移自身高度
+            ctx.fillRect(pixelShift, -boxSize, boxSize, boxSize);
+            ctx.restore();
+        }
+
+        function updateDashboard() {
+            document.getElementById('timeDisplay').innerText = t.toFixed(2);
+            document.getElementById('velDisplay').innerText = v.toFixed(2);
+        }
+
+        function animate() {
+            if (!isAnimating) return;
+            
+            // 時間前進 (60fps)
+            const dt = 1/60;
+            t += dt;
+            
+            // 運動學公式：v = u + at, s = ut + 0.5at^2 (u=0)
+            v = a * t;
+            s = 0.5 * a * t * t;
+
+            updateDashboard();
+            drawScene();
+
+            if (isAnimating) {
+                requestAnimationFrame(animate);
+            }
+        }
+
+        // 事件監聽
+        angleSlider.addEventListener('input', (e) => {
+            if(t === 0) {
+                theta = parseFloat(e.target.value);
+                angleVal.innerText = theta;
+                calculatePhysics();
+                drawScene();
+            }
+        });
+
+        muSlider.addEventListener('input', (e) => {
+            if(t === 0) {
+                mu = parseFloat(e.target.value);
+                muVal.innerText = mu.toFixed(2);
+                calculatePhysics();
+                drawScene();
+            }
+        });
+
+        startBtn.addEventListener('click', () => {
+            if (!isAnimating && t === 0) {
+                calculatePhysics();
+                if (a > 0) {
+                    isAnimating = true;
+                    startBtn.innerText = "運動中...";
+                    startBtn.disabled = true;
+                    angleSlider.disabled = true;
+                    muSlider.disabled = true;
+                    animate();
+                } else {
+                    alert("摩擦力過大或角度過小，物體無法下滑！請調整參數。");
+                }
+            }
+        });
+
+        resetBtn.addEventListener('click', () => {
+            isAnimating = false;
+            t = 0; v = 0; s = 0;
+            theta = parseFloat(angleSlider.value);
+            mu = parseFloat(muSlider.value);
+            
+            startBtn.innerText = "開始運動";
+            startBtn.disabled = false;
+            angleSlider.disabled = false;
+            muSlider.disabled = false;
+            
+            calculatePhysics();
+            updateDashboard();
+            drawScene();
+        });
+
+        // 初始化
+        calculatePhysics();
+        drawScene();
+    </script>
+</body>
+</html>

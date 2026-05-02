@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>帶電粒子在磁場中的運動 | 互動物理實驗室</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .header {
+            width: 100%;
+            padding: 15px 30px;
+            background: #fff;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            display: flex;
+            align-items: center;
+            box-sizing: border-box;
+        }
+        .back-btn {
+            text-decoration: none;
+            color: #003380;
+            font-weight: bold;
+            padding: 8px 16px;
+            border: 2px solid #003380;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+        .back-btn:hover { background: #003380; color: #fff; }
+        .header h2 { margin: 0 auto; color: #333; transform: translateX(-40px); }
+        
+        .container {
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            margin: 30px 10px;
+            max-width: 950px;
+            width: 95%;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto 20px auto;
+            background-color: #1a252c; /* 深色背景讓軌跡更明顯 */
+            border: 1px solid #bdc3c7;
+            border-radius: 5px;
+        }
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            background-color: #ecf0f1;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            gap: 15px;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            flex: 1;
+            min-width: 200px;
+        }
+        .control-item { display: flex; flex-direction: column; }
+        .control-item label { font-weight: bold; margin-bottom: 5px; color: #2c3e50; }
+        
+        /* 針對電性按鈕的美化 */
+        .radio-group { display: flex; gap: 10px; }
+        .radio-group label {
+            background: #bdc3c7; padding: 5px 15px; border-radius: 5px; cursor: pointer; transition: 0.3s;
+        }
+        .radio-group input[type="radio"] { display: none; }
+        .radio-group input[type="radio"]:checked + label.pos { background: #e74c3c; color: white; }
+        .radio-group input[type="radio"]:checked + label.neg { background: #3498db; color: white; }
+
+        .action-buttons {
+            display: flex;
+            gap: 15px;
+            align-items: flex-end;
+            justify-content: center;
+            flex: 1;
+        }
+        button {
+            padding: 12px 25px;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        #startBtn { background-color: #003380; color: white; }
+        #startBtn:hover { background-color: #002255; }
+        #resetBtn { background-color: #e74c3c; color: white; }
+        #resetBtn:hover { background-color: #c0392b; }
+        button:disabled { background-color: #95a5a6; cursor: not-allowed; }
+
+        .dashboard {
+            display: flex;
+            justify-content: space-around;
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            padding: 20px;
+            border-radius: 8px;
+            font-size: 18px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .data-item span { font-weight: bold; color: #f1c40f; font-family: monospace; font-size: 1.2em;}
+        
+        footer {
+            margin-top: auto;
+            text-align: center;
+            padding: 20px;
+            width: 100%;
+            background: #fff;
+            color: #666;
+            font-size: 0.9em;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+        footer img { height: 25px; margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <a href="index.html" class="back-btn">← 返回主畫面</a>
+        <h2>帶電粒子在磁場中的運動</h2>
+    </div>
+
+    <div class="container">
+        <!-- 畫布：深色背景 -->
+        <canvas id="simCanvas" width="800" height="400"></canvas>
+
+        <div class="controls">
+            <div class="control-group">
+                <div class="control-item">
+                    <label for="bSlider">磁場強度 (B): <span id="bVal">5.0</span> T</label>
+                    <input type="range" id="bSlider" min="-10" max="10" step="0.5" value="5">
+                    <small style="color:#7f8c8d; margin-top:3px;">(正值: 射入螢幕 ✖，負值: 射出螢幕 ⏺)</small>
+                </div>
+                <div class="control-item" style="margin-top: 10px;">
+                    <label>粒子電性 (q):</label>
+                    <div class="radio-group">
+                        <input type="radio" id="qPos" name="charge" value="1" checked>
+                        <label for="qPos" class="pos">正電荷 (+)</label>
+                        <input type="radio" id="qNeg" name="charge" value="-1">
+                        <label for="qNeg" class="neg">負電荷 (-)</label>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <div class="control-item">
+                    <label for="vSlider">入射初速 (v₀): <span id="vVal">80</span> m/s</label>
+                    <input type="range" id="vSlider" min="20" max="150" step="10" value="80">
+                </div>
+                <div class="action-buttons">
+                    <button id="startBtn">發射粒子</button>
+                    <button id="resetBtn">重置</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="dashboard">
+            <div class="data-item">時間 (t): <span id="timeDisplay">0.00</span> s</div>
+            <div class="data-item">勞侖茲力 (F): <span id="forceDisplay">0.00</span> N</div>
+            <div class="data-item">迴旋半徑 (r): <span id="radiusDisplay">0.00</span> m</div>
+        </div>
+    </div>
+
+    <footer>
+        <img src="logo.png" alt="PROnet Logo">
+        <div>Designed By PRO with Gemini 3 in Macau</div>
+        <div>&copy; 2026 PROnet. All rights reserved.</div>
+    </footer>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // 物理變數
+        let B = 5;       // 磁場
+        let v0 = 80;     // 初速
+        let q = 1;       // 電量 (+1 或 -1)
+        let m = 1;       // 質量 (設為常數以簡化)
+        
+        let x, y, vx, vy;
+        let t = 0;
+        let isAnimating = false;
+        let path = []; // 儲存軌跡
+        
+        // DOM 元素
+        const bSlider = document.getElementById('bSlider');
+        const vSlider = document.getElementById('vSlider');
+        const bVal = document.getElementById('bVal');
+        const vVal = document.getElementById('vVal');
+        const qRadios = document.getElementsByName('charge');
+        const startBtn = document.getElementById('startBtn');
+        const resetBtn = document.getElementById('resetBtn');
+
+        // 繪製背景磁場標示
+        function drawMagneticField() {
+            ctx.fillStyle = '#1a252c';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            if (B === 0) return;
+
+            ctx.fillStyle = 'rgba(127, 140, 141, 0.3)';
+            ctx.font = '14px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            
+            const step = 40;
+            // 根據磁場強弱決定透明度
+            ctx.globalAlpha = Math.min(Math.abs(B) / 10 + 0.2, 1);
+            
+            for (let i = 20; i < canvas.width; i += step) {
+                for (let j = 20; j < canvas.height; j += step) {
+                    if (B > 0) {
+                        ctx.fillText('✖', i, j); // 射入
+                    } else {
+                        ctx.fillText('⏺', i, j); // 射出
+                    }
+                }
+            }
+            ctx.globalAlpha = 1.0;
+        }
+
+        // 更新數據面板
+        function updateDashboard() {
+            document.getElementById('timeDisplay').innerText = t.toFixed(2);
+            
+            let force = Math.abs(q * Math.sqrt(vx*vx + vy*vy) * B);
+            document.getElementById('forceDisplay').innerText = force.toFixed(2);
+            
+            let radius = 0;
+            if (B !== 0) {
+                radius = (m * Math.sqrt(vx*vx + vy*vy)) / Math.abs(q * B);
+                document.getElementById('radiusDisplay').innerText = radius.toFixed(2);
+            } else {
+                document.getElementById('radiusDisplay').innerText = "無限大";
+            }
+        }
+
+        function initParticle() {
+            // 從畫面正中央下方發射，方向向右
+            x = canvas.width / 2;
+            y = canvas.height / 2 + 100;
+            vx = v0;
+            vy = 0;
+            path = [];
+            path.push({x, y});
+        }
+
+        function drawScene() {
+            drawMagneticField();
+
+            // 畫軌跡
+            if (path.length > 1) {
+                ctx.beginPath();
+                ctx.moveTo(path[0].x, path[0].y);
+                for (let i = 1; i < path.length; i++) {
+                    ctx.lineTo(path[i].x, path[i].y);
+                }
+                // 軌跡顏色根據電性改變
+                ctx.strokeStyle = q > 0 ? 'rgba(231, 76, 60, 0.7)' : 'rgba(52, 152, 219, 0.7)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            // 畫粒子
+            ctx.beginPath();
+            ctx.arc(x, y, 8, 0, Math.PI * 2);
+            ctx.fillStyle = q > 0 ? '#e74c3c' : '#3498db';
+            ctx.fill();
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            // 標示正負號
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 12px Arial';
+            ctx.fillText(q > 0 ? '+' : '-', x, y);
+        }
+
+        function animate() {
+            if (!isAnimating) return;
+            
+            const dt = 0.05; // 模擬時間步長
+            t += dt;
+            
+            // 勞侖茲力計算：F = q(v × B)
+            // 假設 B 方向在 Z 軸 (垂直於畫布)。畫布 X向右，Y向下
+            // 若 B > 0 (射入螢幕，Z軸正向)，則：
+            // Fx = q * vy * B
+            // Fy = -q * vx * B
+            
+            let Fx = q * vy * B;
+            let Fy = -q * vx * B;
+            
+            let ax = Fx / m;
+            let ay = Fy / m;
+            
+            vx += ax * dt;
+            vy += ay * dt;
+            
+            x += vx * dt;
+            y += vy * dt;
+            
+            path.push({x, y});
+            
+            // 避免軌跡陣列無限增長導致卡頓
+            if(path.length > 800) path.shift();
+
+            updateDashboard();
+            drawScene();
+
+            // 如果粒子飛出畫面太多就停止
+            if (x < -100 || x > canvas.width + 100 || y < -100 || y > canvas.height + 100) {
+                isAnimating = false;
+                startBtn.innerText = "粒子已飛離";
+            }
+
+            if (isAnimating) {
+                requestAnimationFrame(animate);
+            }
+        }
+
+        // 事件監聽
+        bSlider.addEventListener('input', (e) => {
+            B = parseFloat(e.target.value);
+            bVal.innerText = B.toFixed(1);
+            if (!isAnimating && t === 0) drawScene();
+        });
+
+        vSlider.addEventListener('input', (e) => {
+            v0 = parseFloat(e.target.value);
+            vVal.innerText = v0;
+            if (!isAnimating && t === 0) {
+                initParticle();
+                updateDashboard();
+            }
+        });
+
+        qRadios.forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                q = parseInt(e.target.value);
+                if (!isAnimating && t === 0) drawScene();
+            });
+        });
+
+        startBtn.addEventListener('click', () => {
+            if (!isAnimating && t === 0) {
+                isAnimating = true;
+                startBtn.innerText = "運行中...";
+                startBtn.disabled = true;
+                bSlider.disabled = true;
+                vSlider.disabled = true;
+                qRadios.forEach(r => r.disabled = true);
+                animate();
+            }
+        });
+
+        resetBtn.addEventListener('click', () => {
+            isAnimating = false;
+            t = 0;
+            B = parseFloat(bSlider.value);
+            v0 = parseFloat(vSlider.value);
+            // 抓取當前選中的電性
+            qRadios.forEach(r => { if(r.checked) q = parseInt(r.value); });
+            
+            startBtn.innerText = "發射粒子";
+            startBtn.disabled = false;
+            bSlider.disabled = false;
+            vSlider.disabled = false;
+            qRadios.forEach(r => r.disabled = false);
+            
+            initParticle();
+            updateDashboard();
+            drawScene();
+        });
+
+        // 初始化
+        initParticle();
+        updateDashboard();
+        drawScene();
+    </script>
+</body>
+</html>

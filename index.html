@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>互動物理實驗室 | PROnet</title>
+    
+    <!-- 引入 MathJax 引擎以正確渲染開發筆記中的數學公式 -->
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            },
+            svg: { fontCache: 'global' }
+        };
+    </script>
+    <script type="text/javascript" id="MathJax-script" async
+      src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js">
+    </script>
+
+    <style>
+        :root {
+            --primary-color: #003380; /* 配合 PROnet Logo 的深藍色 */
+            --secondary-color: #3498db;
+            --bg-color: #f4f7f6;
+            --text-main: #2c3e50;
+        }
+        
+        /* 確保頁面最小高度為 100vh，並使用 flex 佈局將 footer 推到底部 */
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* --- 載入動畫區塊 --- */
+        #loader {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: #fff;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 0.5s ease;
+        }
+        #loader img { width: 300px; margin-bottom: 30px; }
+        .spinner {
+            width: 40px; height: 40px;
+            border: 4px solid rgba(0, 51, 128, 0.2);
+            border-left-color: var(--primary-color);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 15px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        #loader p { color: var(--primary-color); font-weight: bold; letter-spacing: 2px; }
+
+        /* --- 主畫面區塊 --- */
+        #main-content {
+            display: none;
+            padding: 40px 20px;
+            max-width: 1000px;
+            margin: 0 auto;
+            flex: 1 0 auto; /* 讓內容區塊自動撐開，把 footer 往下擠 */
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .header-section { text-align: center; margin-bottom: 50px; }
+        .header-section h1 { color: var(--primary-color); font-size: 2.8em; margin: 0 0 5px 0; }
+        .header-section h2 { color: var(--secondary-color); font-size: 1.2em; margin: 0 0 20px 0; letter-spacing: 1px; }
+        
+        .intro-box {
+            background: #fff;
+            padding: 25px 35px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            text-align: justify;
+            line-height: 1.6;
+            color: #555;
+            border-left: 5px solid var(--primary-color);
+            margin-bottom: 40px;
+            font-size: 1.05em;
+        }
+
+        /* --- 選單區塊 --- */
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+        .item-wrapper {
+            display: flex;
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            overflow: hidden;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .item-wrapper:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+        }
+        .card {
+            flex: 1;
+            padding: 20px;
+            text-decoration: none;
+            color: var(--text-main);
+            font-size: 1.1em;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            text-align: left;
+        }
+        .card:hover { color: var(--primary-color); }
+        .dl-btn {
+            background-color: #ecf0f1;
+            color: #7f8c8d;
+            width: 60px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            text-decoration: none;
+            font-size: 1.5em;
+            border-left: 1px solid #ddd;
+            transition: background 0.2s, color 0.2s;
+            cursor: pointer;
+        }
+        .dl-btn:hover { background-color: var(--primary-color); color: #fff; }
+        
+        /* 筆記按鈕特殊樣式 */
+        .notes-wrapper { grid-column: 1 / -1; background: var(--primary-color); }
+        .notes-wrapper .card { color: #fff; justify-content: center; font-size: 1.2em;}
+        .notes-wrapper .card:hover { color: #f1c40f; }
+        .notes-wrapper .dl-btn { background-color: #002255; color: #fff; border-left: 1px solid #001133; }
+        .notes-wrapper .dl-btn:hover { background-color: #e74c3c; }
+
+        /* --- 彈出視窗 (Modal) --- */
+        .modal {
+            display: none; position: fixed; z-index: 1000; left: 0; top: 0;
+            width: 100%; height: 100%; overflow: auto;
+            background-color: rgba(0,0,0,0.6);
+            backdrop-filter: blur(5px);
+        }
+        .modal-content {
+            background-color: #fefefe;
+            margin: 5% auto;
+            padding: 40px;
+            border-radius: 12px;
+            width: 80%;
+            max-width: 800px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            line-height: 1.8;
+            color: #333;
+        }
+        .close-btn {
+            color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer;
+        }
+        .close-btn:hover { color: #333; }
+        
+        .modal-content h3 { color: var(--primary-color); border-bottom: 2px solid #ecf0f1; padding-bottom: 10px; margin-top: 30px;}
+        .chat-box { background: #f9f9f9; border: 1px solid #ddd; border-radius: 8px; padding: 15px; margin: 15px 0;}
+        .msg-user { color: #2980b9; font-weight: bold; margin-bottom: 10px;}
+        .msg-ai { color: #27ae60; font-weight: bold; margin-bottom: 10px;}
+        .msg-text { margin-bottom: 15px; margin-left: 20px; color: #555; }
+        
+        /* --- 頁尾版權區塊 --- */
+        footer {
+            flex-shrink: 0; /* 防止 footer 被壓縮 */
+            text-align: center;
+            padding: 20px;
+            background-color: #fff;
+            border-top: 1px solid #ddd;
+            color: #666;
+            font-size: 0.9em;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        footer img { height: 30px; }
+    </style>
+</head>
+<body>
+
+    <!-- 載入動畫 -->
+    <div id="loader">
+        <img src="logo.png" alt="PROnet Logo">
+        <div class="spinner"></div>
+        <p>正在加載元件...</p>
+    </div>
+
+    <!-- 主畫面 -->
+    <div id="main-content">
+        <div class="header-section">
+            <h1>互動物理實驗室</h1>
+            <h2>Project By PROnet</h2>
+            <div class="intro-box">
+                <strong>系統概述：</strong><br>
+                歡迎進入由 PROnet 開發的「互動物理實驗室」。本專案致力於將抽象的物理理論轉化為直觀的數位視覺體驗。透過引入進階的 HTML5 Canvas 渲染技術與即時數值積分算法，我們構建了涵蓋運動學、動力學、電磁學及光學的九大核心模擬模組。本系統不僅提供多維度的參數控制，更具備高幀率的動態數據反饋，旨在打造一個無縫、精準且具備專業開發水準的虛擬實驗環境。
+            </div>
+        </div>
+
+        <div class="grid-container">
+            <!-- 大按鈕: 導向英文檔名 | 小按鈕: 下載中文檔名 (加入 onclick 攔截) -->
+            <div class="item-wrapper">
+                <a href="inclined_plane.html" class="card">斜面運動</a>
+                <a href="高二A_07_朱永程_斜面運動.html" download="高二A_07_朱永程_斜面運動.html" class="dl-btn" title="下載此模組" onclick="confirmDownload(event)">📥</a>
+            </div>
+            <div class="item-wrapper">
+                <a href="pendulum.html" class="card">簡諧運動 (擺錘)</a>
+                <a href="高二A_07_朱永程_簡諧運動(擺錘).html" download="高二A_07_朱永程_簡諧運動(擺錘).html" class="dl-btn" title="下載此模組" onclick="confirmDownload(event)">📥</a>
+            </div>
+            <div class="item-wrapper">
+                <a href="pursuit.html" class="card">追及問題</a>
+                <a href="高二A_07_朱永程_追及問題.html" download="高二A_07_朱永程_追及問題.html" class="dl-btn" title="下載此模組" onclick="confirmDownload(event)">📥</a>
+            </div>
+            <div class="item-wrapper">
+                <a href="friction.html" class="card">摩擦力模擬</a>
+                <a href="高二A_07_朱永程_摩擦力模擬.html" download="高二A_07_朱永程_摩擦力模擬.html" class="dl-btn" title="下載此模組" onclick="confirmDownload(event)">📥</a>
+            </div>
+            <div class="item-wrapper">
+                <a href="newton.html" class="card">牛頓第二定律實驗</a>
+                <a href="高二A_07_朱永程_牛頓第二定律實驗.html" download="高二A_07_朱永程_牛頓第二定律實驗.html" class="dl-btn" title="下載此模組" onclick="confirmDownload(event)">📥</a>
+            </div>
+            <div class="item-wrapper">
+                <a href="magnetic.html" class="card">帶電粒子在磁場中的運動</a>
+                <a href="高二A_07_朱永程_帶電粒子在磁場中的運動.html" download="高二A_07_朱永程_帶電粒子在磁場中的運動.html" class="dl-btn" title="下載此模組" onclick="confirmDownload(event)">📥</a>
+            </div>
+            <div class="item-wrapper">
+                <a href="electric_field.html" class="card">電場線視覺化</a>
+                <a href="高二A_07_朱永程_電場線視覺化.html" download="高二A_07_朱永程_電場線視覺化.html" class="dl-btn" title="下載此模組" onclick="confirmDownload(event)">📥</a>
+            </div>
+            <div class="item-wrapper">
+                <a href="optics.html" class="card">折射與反射定律</a>
+                <a href="高二A_07_朱永程_折射與反射定律.html" download="高二A_07_朱永程_折射與反射定律.html" class="dl-btn" title="下載此模組" onclick="confirmDownload(event)">📥</a>
+            </div>
+            <div class="item-wrapper">
+                <a href="lens.html" class="card">透鏡成像模擬</a>
+                <a href="高二A_07_朱永程_透鏡成像模擬.html" download="高二A_07_朱永程_透鏡成像模擬.html" class="dl-btn" title="下載此模組" onclick="confirmDownload(event)">📥</a>
+            </div>
+
+            <!-- 開發心得筆記按鈕列 -->
+            <div class="item-wrapper notes-wrapper">
+                <button id="openNotesBtn" class="card">📝 閱讀開發心得筆記</button>
+                <a href="高二A_07_朱永程_開發心得筆記.pdf" download="高二A_07_朱永程_開發心得筆記.pdf" class="dl-btn" title="下載 PDF 版本" onclick="confirmDownload(event)">📄</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- 開發心得筆記 Modal -->
+    <div id="notesModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" id="closeNotesBtn">&times;</span>
+            <h2 style="color: #003380; text-align: center;">假期專題作業：開發心得筆記</h2>
+            <div style="text-align: center; color: #7f8c8d; margin-bottom: 30px;">高二A | 07 | 朱永程</div>
+
+            <h3>一、 選擇主題與背後的物理公式</h3>
+            <p>本專案並未局限於單一主題，而是挑戰建立一個涵蓋九大物理模組的「互動物理實驗室」。以其中最具代表性的三個模組為例：</p>
+            <ul>
+                <li><strong>帶電粒子在磁場中的運動：</strong> 核心應用了勞侖茲力公式 $F = qvB$，並結合向心力推導出迴旋半徑 $r = \frac{mv}{qB}$，實現了即時的動態軌跡繪製。</li>
+                <li><strong>折射與反射定律：</strong> 基於斯涅爾定律 (Snell's Law) $n_1 \sin\theta_1 = n_2 \sin\theta_2$。除了常規折射，系統更加入了臨界角判斷，以視覺化呈現全反射現象。</li>
+                <li><strong>牛頓第二定律實驗：</strong> 模擬滑車與滑輪系統，利用系統整體加速度公式 $a = \frac{mg}{M + m}$ 與張力 $T = Ma$ 計算，並加入碰撞偵測邊界條件。</li>
+            </ul>
+
+            <h3>二、 如何下指令 (Prompt) 給 AI</h3>
+            <p>在開發過程中，我利用了 AI 作為 Pair-Programmer (結對程式設計夥伴)。為了獲得高品質的程式碼，我的 Prompt 策略是「先定義架構，再雕琢細節與錯誤排查」。</p>
+            
+            <div class="chat-box">
+                <div class="msg-user">👤 User (指令範例 1 - 基礎建構):</div>
+                <div class="msg-text">「我需要利用 HTML5 和 Canvas 製作一個『帶電粒子在磁場中的運動』的互動模擬。請包含磁場強度(能透過正負值控制方向)、粒子初速與電性(正負)的控制滑桿，並在面板上即時計算勞侖茲力與迴旋半徑。請確保畫面設計有專業科技感。」</div>
+                
+                <div class="msg-ai">🤖 AI 回應摘錄:</div>
+                <div class="msg-text">「沒問題，我將為你設計一套基於 $F = qvB$ 的物理引擎。我們將採用深色背景來凸顯粒子軌跡。磁場強度為正時畫面顯示 '✖' 代表射入，為負時顯示 '⏺' 代表射出...」</div>
+            </div>
+
+            <div class="chat-box">
+                <div class="msg-user">👤 User (指令範例 2 - 視覺與邏輯優化):</div>
+                <div class="msg-text">「目前的電場線視覺化模組中，如果電荷距離太遠，深色背景下的電場線會看不清楚。請幫我加入動態 HSL 色彩映射，讓電場強度越強的地方顏色越亮(黃白)，弱的地方顯示螢光青色，並確保整個網格都有基礎透明度可見。」</div>
+                
+                <div class="msg-ai">🤖 AI 回應摘錄:</div>
+                <div class="msg-text">「好主意！這能大幅提升專業感與使用者體驗。我將修改 `drawVectorField` 函數，提取 field.magnitude 來動態運算 hsl() 裡的 hue 與 lightness，並加入發光(shadowBlur)效果...」</div>
+            </div>
+
+            <h3>三、 遇到的最大困難與解決方案</h3>
+            <p><strong>最大困難：</strong> 在實作「斜面運動」與「追及問題」時，遇到了 Canvas 繪圖座標系與物理運算座標系不匹配的問題。例如在斜面運動中，物體的物理位移是純數值，但在視覺上需要沿著傾斜的斜面滑動；在初始測試中，常常發生「斜面向左下，但物體往右下飛走」的錯位 Bug。</p>
+            <p><strong>解決方法：</strong> 我與 AI 深入探討了 Canvas 的狀態保存機制。最終的解決方案是放棄繁瑣的三角函數絕對座標換算，改為靈活運用 Canvas 的 `ctx.save()`、`ctx.translate()` (移動畫布原點至斜面頂端) 與 `ctx.rotate()` (旋轉整個畫布坐標系與斜面角度平行)。這使得繪製物體時只需考慮單一維度 (沿著新的 X 軸)，完美且優雅地解決了視覺與物理邏輯的對齊問題。</p>
+        </div>
+    </div>
+
+    <!-- 頁尾版權資訊 -->
+    <footer>
+        <img src="logo.png" alt="PROnet Logo">
+        <div>Designed By PRO with Gemini 3 in Macau</div>
+        <div>&copy; 2026 PROnet. All rights reserved.</div>
+    </footer>
+
+    <script>
+        // 下載警告攔截器
+        function confirmDownload(event) {
+            const warningMsg = "【版權與使用條款聲明】\n\n本互動物理實驗室之所有原始碼與課件檔案均由 PROnet 獨立開發，僅授權作為本次「假期專題作業」及學術教學用途。\n\n未經授權，嚴禁將本檔案進行商業用途、二次修改後重新分發或上傳至公開網路平台。\n\n點擊「確定」即表示您同意以上條款並開始下載檔案。";
+            
+            if (!confirm(warningMsg)) {
+                // 如果點擊取消，阻止預設的下載行為
+                event.preventDefault(); 
+            }
+        }
+
+        // 模擬加載時間
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                const loader = document.getElementById('loader');
+                const mainContent = document.getElementById('main-content');
+                loader.style.opacity = '0';
+                setTimeout(() => {
+                    loader.style.display = 'none';
+                    mainContent.style.display = 'block';
+                    mainContent.animate([{opacity: 0}, {opacity: 1}], {duration: 800, fill: 'forwards'});
+                }, 500);
+            }, 2000);
+        });
+
+        // 處理心得筆記彈出視窗
+        const modal = document.getElementById("notesModal");
+        const btn = document.getElementById("openNotesBtn");
+        const span = document.getElementById("closeNotesBtn");
+
+        btn.onclick = function() {
+            modal.style.display = "block";
+            // 彈出時加上簡單動畫
+            modal.querySelector('.modal-content').animate(
+                [{transform: 'translateY(-50px)', opacity: 0}, {transform: 'translateY(0)', opacity: 1}], 
+                {duration: 300, easing: 'ease-out'}
+            );
+        }
+
+        span.onclick = function() {
+            modal.style.display = "none";
+        }
+
+        window.onclick = function(event) {
+            if (event.target == modal) {
+                modal.style.display = "none";
+            }
+        }
+    </script>
+</body>
+</html>

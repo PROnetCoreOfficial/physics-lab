@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>透鏡成像模擬 | 互動物理實驗室</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .header {
+            width: 100%;
+            padding: 15px 30px;
+            background: #fff;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            display: flex;
+            align-items: center;
+            box-sizing: border-box;
+        }
+        .back-btn {
+            text-decoration: none;
+            color: #003380;
+            font-weight: bold;
+            padding: 8px 16px;
+            border: 2px solid #003380;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+        .back-btn:hover { background: #003380; color: #fff; }
+        .header h2 { margin: 0 auto; color: #333; transform: translateX(-40px); }
+        
+        .container {
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            margin: 30px 10px;
+            max-width: 950px;
+            width: 95%;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto 20px auto;
+            background-color: #eaf2f8; 
+            border: 1px solid #bdc3c7;
+            border-radius: 5px;
+        }
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            background-color: #ecf0f1;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            gap: 15px;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            flex: 1;
+            min-width: 200px;
+        }
+        .control-item { display: flex; flex-direction: column; }
+        .control-item label { font-weight: bold; margin-bottom: 5px; color: #2c3e50; }
+        input[type="range"] { cursor: pointer; }
+
+        .dashboard {
+            display: flex;
+            justify-content: space-around;
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            padding: 20px;
+            border-radius: 8px;
+            font-size: 18px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .data-item span { font-weight: bold; color: #f1c40f; font-family: monospace; font-size: 1.2em;}
+        .nature-badge {
+            background-color: #3498db;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: bold;
+        }
+        
+        footer {
+            margin-top: auto;
+            text-align: center;
+            padding: 20px;
+            width: 100%;
+            background: #fff;
+            color: #666;
+            font-size: 0.9em;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+        footer img { height: 25px; margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <a href="index.html" class="back-btn">← 返回主畫面</a>
+        <h2>透鏡成像模擬</h2>
+    </div>
+
+    <div class="container">
+        <canvas id="simCanvas" width="800" height="400"></canvas>
+
+        <div class="controls">
+            <div class="control-group">
+                <div class="control-item">
+                    <label for="fSlider">透鏡焦距 (f): <span id="fVal">100</span></label>
+                    <input type="range" id="fSlider" min="-200" max="200" step="10" value="100">
+                    <small style="color:#7f8c8d; margin-top:3px;">(正值: 凸透鏡，負值: 凹透鏡)</small>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <div class="control-item">
+                    <label for="doSlider">物距 (d_o): <span id="doVal">150</span></label>
+                    <input type="range" id="doSlider" min="10" max="350" step="5" value="150">
+                </div>
+                <div class="control-item">
+                    <label for="hoSlider">物高 (h_o): <span id="hoVal">60</span></label>
+                    <input type="range" id="hoSlider" min="10" max="150" step="5" value="60">
+                </div>
+            </div>
+        </div>
+
+        <div class="dashboard">
+            <div class="data-item">像距 (d_i): <span id="diDisplay">0.00</span></div>
+            <div class="data-item">放大率 (m): <span id="mDisplay">0.00</span></div>
+            <div class="data-item">成像性質: <span id="natureDisplay" class="nature-badge">-</span></div>
+        </div>
+    </div>
+
+    <footer>
+        <img src="logo.png" alt="PROnet Logo">
+        <div>Designed By PRO with Gemini 3 in Macau</div>
+        <div>&copy; 2026 PROnet. All rights reserved.</div>
+    </footer>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // DOM 元素
+        const fSlider = document.getElementById('fSlider');
+        const doSlider = document.getElementById('doSlider');
+        const hoSlider = document.getElementById('hoSlider');
+        const fVal = document.getElementById('fVal');
+        const doVal = document.getElementById('doVal');
+        const hoVal = document.getElementById('hoVal');
+        const diDisplay = document.getElementById('diDisplay');
+        const mDisplay = document.getElementById('mDisplay');
+        const natureDisplay = document.getElementById('natureDisplay');
+
+        // 繪圖座標系統中心
+        const cx = canvas.width / 2;
+        const cy = canvas.height / 2;
+
+        // 畫箭頭輔助函數
+        function drawArrow(x, y, height, color, isDashed = false) {
+            ctx.beginPath();
+            if (isDashed) ctx.setLineDash([5, 5]);
+            else ctx.setLineDash([]);
+            
+            ctx.moveTo(x, y);
+            ctx.lineTo(x, y - height);
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            // 箭頭頭部
+            ctx.beginPath();
+            ctx.setLineDash([]);
+            ctx.moveTo(x, y - height);
+            let arrowDir = height > 0 ? 1 : -1;
+            ctx.lineTo(x - 6, y - height + 8 * arrowDir);
+            ctx.lineTo(x + 6, y - height + 8 * arrowDir);
+            ctx.closePath();
+            ctx.fillStyle = color;
+            ctx.fill();
+        }
+
+        // 畫光線輔助函數
+        function drawRay(x1, y1, x2, y2, color, isDashed = false) {
+            ctx.beginPath();
+            if (isDashed) ctx.setLineDash([5, 5]);
+            else ctx.setLineDash([]);
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        function calculateAndDraw() {
+            // 防止焦距為 0 導致無限大錯誤
+            if (parseInt(fSlider.value) === 0) fSlider.value = 10; 
+
+            let f = parseFloat(fSlider.value);
+            let d_o = parseFloat(doSlider.value);
+            let h_o = parseFloat(hoSlider.value);
+
+            // 更新數值顯示
+            fVal.innerText = f;
+            doVal.innerText = d_o;
+            hoVal.innerText = h_o;
+
+            // 物理計算 (薄透鏡公式)
+            let d_i;
+            if (d_o === f) {
+                d_i = Infinity; // 在焦點上不成像
+            } else {
+                d_i = 1 / ((1 / f) - (1 / d_o));
+            }
+            
+            let m = (d_i === Infinity) ? 0 : -d_i / d_o;
+            let h_i = h_o * m;
+
+            // 更新儀表板
+            if (d_i === Infinity) {
+                diDisplay.innerText = "無限遠";
+                mDisplay.innerText = "-";
+                natureDisplay.innerText = "不成像 (平行光)";
+                natureDisplay.style.backgroundColor = "#95a5a6";
+            } else {
+                diDisplay.innerText = d_i.toFixed(2);
+                mDisplay.innerText = m.toFixed(2);
+                
+                let nature = "";
+                if (d_i > 0) nature += "實像"; else nature += "虛像";
+                if (m > 0) nature = "正立" + nature; else nature = "倒立" + nature;
+                if (Math.abs(m) > 1) nature = nature.replace("像", "放大像");
+                else if (Math.abs(m) < 1) nature = nature.replace("像", "縮小像");
+                else nature = nature.replace("像", "等大像");
+                
+                natureDisplay.innerText = nature;
+                natureDisplay.style.backgroundColor = (d_i > 0) ? "#27ae60" : "#e67e22";
+            }
+
+            // --- 開始繪圖 ---
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 1. 畫主光軸
+            drawRay(0, cy, canvas.width, cy, '#7f8c8d');
+
+            // 2. 畫透鏡 (簡化標示)
+            ctx.beginPath();
+            ctx.moveTo(cx, 50);
+            ctx.lineTo(cx, canvas.height - 50);
+            ctx.strokeStyle = '#34495e';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            
+            // 透鏡符號 (凸或凹)
+            ctx.beginPath();
+            if (f > 0) {
+                // 凸透鏡箭頭向外
+                ctx.moveTo(cx - 10, 60); ctx.lineTo(cx, 50); ctx.lineTo(cx + 10, 60);
+                ctx.moveTo(cx - 10, canvas.height - 60); ctx.lineTo(cx, canvas.height - 50); ctx.lineTo(cx + 10, canvas.height - 60);
+            } else {
+                // 凹透鏡箭頭向內
+                ctx.moveTo(cx - 10, 40); ctx.lineTo(cx, 50); ctx.lineTo(cx + 10, 40);
+                ctx.moveTo(cx - 10, canvas.height - 40); ctx.lineTo(cx, canvas.height - 50); ctx.lineTo(cx + 10, canvas.height - 40);
+            }
+            ctx.stroke();
+
+            // 3. 標示焦點 (F) 與兩倍焦點 (2F)
+            const focusPoints = [-2*f, -f, f, 2*f];
+            ctx.fillStyle = '#2c3e50';
+            ctx.font = '14px Arial';
+            ctx.textAlign = 'center';
+            focusPoints.forEach((px) => {
+                let actualX = cx + px;
+                if(actualX > 0 && actualX < canvas.width) {
+                    ctx.beginPath();
+                    ctx.arc(actualX, cy, 3, 0, Math.PI*2);
+                    ctx.fill();
+                    let label = Math.abs(px) === Math.abs(f) ? 'F' : '2F';
+                    ctx.fillText(label, actualX, cy + 20);
+                }
+            });
+
+            // 4. 畫物件 (藍色箭頭)
+            let objX = cx - d_o;
+            let objY = cy;
+            drawArrow(objX, objY, h_o, '#2980b9');
+
+            // 5. 光路圖 (Ray Tracing)
+            if (d_i !== Infinity) {
+                let imgX = cx + d_i;
+                let imgY = cy - h_i; // Y軸向下為正，所以減掉高度
+
+                // 光線 1: 平行主光軸，過焦點
+                let ray1End = cx + (canvas.width);
+                let ray1Slope = (f > 0) ? (-h_o) / f : (-h_o) / (-f);
+                drawRay(objX, cy - h_o, cx, cy - h_o, '#e74c3c'); // 入射
+                
+                if (d_i > 0) {
+                    // 實像，折射光打到像
+                    drawRay(cx, cy - h_o, cx + 800, cy - h_o + ray1Slope * 800, '#e74c3c');
+                } else {
+                    // 虛像，折射光向外散，虛線往回延伸到像
+                    drawRay(cx, cy - h_o, cx + 800, cy - h_o + ray1Slope * 800, '#e74c3c');
+                    drawRay(cx, cy - h_o, imgX, imgY, '#e74c3c', true); 
+                }
+
+                // 光線 2: 通過鏡心，不改變方向
+                let ray2Slope = (-h_o) / (d_o);
+                drawRay(objX, cy - h_o, cx, cy, '#f39c12'); // 入射
+                if (d_i > 0) {
+                    drawRay(cx, cy, cx + 800, cy + ray2Slope * 800, '#f39c12');
+                } else {
+                    drawRay(cx, cy, cx + 800, cy + ray2Slope * 800, '#f39c12');
+                    drawRay(cx, cy, imgX, imgY, '#f39c12', true);
+                }
+
+                // 6. 畫成像 (紅色箭頭)
+                // 若為虛像，畫虛線箭頭
+                drawArrow(imgX, cy, h_i, '#c0392b', d_i < 0);
+            } else {
+                // 不成像 (物在焦點上)，畫兩條平行光
+                drawRay(objX, cy - h_o, cx, cy - h_o, '#e74c3c');
+                drawRay(cx, cy - h_o, cx + 800, cy - h_o + (-h_o/f)*800, '#e74c3c');
+                drawRay(objX, cy - h_o, cx, cy, '#f39c12');
+                drawRay(cx, cy, cx + 800, cy + (-h_o/d_o)*800, '#f39c12');
+            }
+        }
+
+        // 監聽器綁定
+        fSlider.addEventListener('input', calculateAndDraw);
+        doSlider.addEventListener('input', calculateAndDraw);
+        hoSlider.addEventListener('input', calculateAndDraw);
+
+        // 初始化繪製
+        calculateAndDraw();
+    </script>
+</body>
+</html>

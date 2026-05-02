@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>牛頓第二定律實驗 | 互動物理實驗室</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .header {
+            width: 100%;
+            padding: 15px 30px;
+            background: #fff;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            display: flex;
+            align-items: center;
+            box-sizing: border-box;
+        }
+        .back-btn {
+            text-decoration: none;
+            color: #003380;
+            font-weight: bold;
+            padding: 8px 16px;
+            border: 2px solid #003380;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+        .back-btn:hover { background: #003380; color: #fff; }
+        .header h2 { margin: 0 auto; color: #333; transform: translateX(-40px); }
+        
+        .container {
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            margin: 30px 10px;
+            max-width: 950px;
+            width: 95%;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto 20px auto;
+            background-color: #eaf2f8;
+            border: 1px solid #bdc3c7;
+            border-radius: 5px;
+        }
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            background-color: #ecf0f1;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            gap: 15px;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            flex: 1;
+            min-width: 250px;
+        }
+        .control-item { display: flex; flex-direction: column; }
+        .control-item label { font-weight: bold; margin-bottom: 5px; color: #2c3e50; }
+        
+        .action-buttons {
+            display: flex;
+            gap: 15px;
+            align-items: flex-end;
+            justify-content: center;
+            flex: 1;
+        }
+        button {
+            padding: 12px 25px;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        #startBtn { background-color: #003380; color: white; }
+        #startBtn:hover { background-color: #002255; }
+        #resetBtn { background-color: #e74c3c; color: white; }
+        #resetBtn:hover { background-color: #c0392b; }
+        button:disabled { background-color: #95a5a6; cursor: not-allowed; }
+
+        .dashboard {
+            display: flex;
+            justify-content: space-around;
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            padding: 20px;
+            border-radius: 8px;
+            font-size: 18px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .data-item span { font-weight: bold; color: #f1c40f; font-family: monospace; font-size: 1.2em;}
+        
+        footer {
+            margin-top: auto;
+            text-align: center;
+            padding: 20px;
+            width: 100%;
+            background: #fff;
+            color: #666;
+            font-size: 0.9em;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+        footer img { height: 25px; margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <a href="index.html" class="back-btn">← 返回主畫面</a>
+        <h2>牛頓第二定律實驗 (滑車系統)</h2>
+    </div>
+
+    <div class="container">
+        <canvas id="simCanvas" width="800" height="350"></canvas>
+
+        <div class="controls">
+            <div class="control-group">
+                <div class="control-item">
+                    <label for="mCartSlider">滑車質量 (M): <span id="mCartVal">1.0</span> kg</label>
+                    <input type="range" id="mCartSlider" min="0.5" max="5.0" step="0.5" value="1.0">
+                </div>
+                <div class="control-item">
+                    <label for="mHangSlider">懸掛砝碼質量 (m): <span id="mHangVal">0.2</span> kg</label>
+                    <input type="range" id="mHangSlider" min="0.1" max="2.0" step="0.1" value="0.2">
+                </div>
+            </div>
+            
+            <div class="action-buttons">
+                <button id="startBtn">釋放滑車</button>
+                <button id="resetBtn">重置系統</button>
+            </div>
+        </div>
+
+        <div class="dashboard">
+            <div class="data-item">時間 (t): <span id="timeDisplay">0.00</span> s</div>
+            <div class="data-item">加速度 (a): <span id="accelDisplay">0.00</span> m/s²</div>
+            <div class="data-item">繩子張力 (T): <span id="tensionDisplay">0.00</span> N</div>
+            <div class="data-item">速度 (v): <span id="velDisplay">0.00</span> m/s</div>
+        </div>
+    </div>
+
+    <footer>
+        <img src="logo.png" alt="PROnet Logo">
+        <div>Designed By PRO with Gemini 3 in Macau</div>
+        <div>&copy; 2026 PROnet. All rights reserved.</div>
+    </footer>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // 物理變數
+        const g = 9.81; 
+        let M = 1.0;  // 滑車質量
+        let m = 0.2;  // 砝碼質量
+        let a = 0;    // 加速度
+        let T = 0;    // 張力
+        let v = 0;    // 速度
+        let s = 0;    // 位移 (米)
+        let t = 0;    // 時間
+        let isAnimating = false;
+        
+        // 視覺與比例常數
+        const pxPerMeter = 200; // 1米 = 200像素
+        const tableY = 150;     // 桌面高度
+        const pulleyX = 650;    // 滑輪X座標
+        const pulleyRadius = 15;
+        const startX = 100;     // 滑車起始X座標
+        
+        // DOM 元素
+        const mCartSlider = document.getElementById('mCartSlider');
+        const mHangSlider = document.getElementById('mHangSlider');
+        const mCartVal = document.getElementById('mCartVal');
+        const mHangVal = document.getElementById('mHangVal');
+        const startBtn = document.getElementById('startBtn');
+        const resetBtn = document.getElementById('resetBtn');
+
+        function calculatePhysics() {
+            // 牛頓第二定律：a = (m * g) / (M + m)
+            a = (m * g) / (M + m);
+            // 繩子張力：T = M * a
+            T = M * a;
+            
+            document.getElementById('accelDisplay').innerText = a.toFixed(2);
+            document.getElementById('tensionDisplay').innerText = T.toFixed(2);
+        }
+
+        function drawScene() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 1. 畫桌子
+            ctx.fillStyle = '#95a5a6';
+            ctx.fillRect(0, tableY, pulleyX, canvas.height - tableY);
+            ctx.strokeStyle = '#7f8c8d';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(0, tableY);
+            ctx.lineTo(pulleyX, tableY);
+            ctx.stroke();
+
+            // 桌腳
+            ctx.fillRect(pulleyX - 20, tableY, 20, canvas.height - tableY);
+
+            // 2. 畫滑輪
+            ctx.beginPath();
+            ctx.arc(pulleyX, tableY - pulleyRadius, pulleyRadius, 0, Math.PI * 2);
+            ctx.fillStyle = '#34495e';
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#2c3e50';
+            ctx.stroke();
+            
+            // 滑輪固定架
+            ctx.fillRect(pulleyX - 5, tableY - pulleyRadius, 10, pulleyRadius);
+
+            // 3. 計算即時位置
+            let pixelShift = s * pxPerMeter;
+            let cartX = startX + pixelShift;
+            let hangY = tableY - pulleyRadius + pixelShift;
+
+            // 碰撞判斷
+            if (cartX + 60 >= pulleyX - pulleyRadius) {
+                cartX = pulleyX - pulleyRadius - 60;
+                hangY = tableY - pulleyRadius + ((cartX - startX));
+                isAnimating = false;
+                startBtn.innerText = "已到達邊界";
+            }
+            if (hangY + 40 >= canvas.height) {
+                hangY = canvas.height - 40;
+                isAnimating = false;
+                startBtn.innerText = "砝碼已落地";
+            }
+
+            // 4. 畫繩子
+            ctx.beginPath();
+            ctx.moveTo(cartX + 60, tableY - pulleyRadius); // 連接滑車
+            ctx.lineTo(pulleyX, tableY - pulleyRadius);    // 水平段到滑輪頂部
+            ctx.arc(pulleyX, tableY - pulleyRadius, pulleyRadius, -Math.PI/2, 0, false); // 繞過滑輪
+            ctx.lineTo(pulleyX + pulleyRadius, hangY);     // 垂直段到砝碼
+            ctx.strokeStyle = '#e67e22';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // 5. 畫滑車 (大小隨質量微調視覺)
+            let cartWidth = 60 + M * 5;
+            let cartHeight = 30 + M * 2;
+            
+            // 車身
+            ctx.fillStyle = '#2980b9';
+            ctx.fillRect(cartX, tableY - cartHeight - 10, cartWidth, cartHeight);
+            ctx.strokeStyle = '#2c3e50';
+            ctx.strokeRect(cartX, tableY - cartHeight - 10, cartWidth, cartHeight);
+            
+            // 車輪
+            ctx.fillStyle = '#333';
+            ctx.beginPath(); ctx.arc(cartX + 15, tableY - 5, 8, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(cartX + cartWidth - 15, tableY - 5, 8, 0, Math.PI*2); ctx.fill();
+            
+            // 滑車上的 M 標籤
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 14px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('M', cartX + cartWidth/2, tableY - cartHeight/2 - 5);
+
+            // 6. 畫懸掛砝碼 (大小隨質量微調視覺)
+            let hangSize = 20 + m * 15;
+            ctx.fillStyle = '#e74c3c';
+            ctx.fillRect(pulleyX + pulleyRadius - hangSize/2, hangY, hangSize, hangSize);
+            ctx.strokeStyle = '#c0392b';
+            ctx.strokeRect(pulleyX + pulleyRadius - hangSize/2, hangY, hangSize, hangSize);
+            
+            // 砝碼上的 m 標籤
+            ctx.fillStyle = '#fff';
+            ctx.fillText('m', pulleyX + pulleyRadius, hangY + hangSize/2 + 5);
+        }
+
+        function updateDashboard() {
+            document.getElementById('timeDisplay').innerText = t.toFixed(2);
+            document.getElementById('velDisplay').innerText = v.toFixed(2);
+        }
+
+        function animate() {
+            if (!isAnimating) return;
+            
+            const dt = 1/60; // 60fps 固定步長
+            t += dt;
+            
+            // 運動學公式
+            v = a * t;
+            s = 0.5 * a * t * t;
+
+            updateDashboard();
+            drawScene();
+
+            if (isAnimating) {
+                requestAnimationFrame(animate);
+            }
+        }
+
+        // 事件監聽
+        mCartSlider.addEventListener('input', (e) => {
+            if (t === 0) {
+                M = parseFloat(e.target.value);
+                mCartVal.innerText = M.toFixed(1);
+                calculatePhysics();
+                drawScene();
+            }
+        });
+
+        mHangSlider.addEventListener('input', (e) => {
+            if (t === 0) {
+                m = parseFloat(e.target.value);
+                mHangVal.innerText = m.toFixed(1);
+                calculatePhysics();
+                drawScene();
+            }
+        });
+
+        startBtn.addEventListener('click', () => {
+            if (!isAnimating && t === 0) {
+                calculatePhysics();
+                isAnimating = true;
+                startBtn.innerText = "運動中...";
+                startBtn.disabled = true;
+                mCartSlider.disabled = true;
+                mHangSlider.disabled = true;
+                animate();
+            }
+        });
+
+        resetBtn.addEventListener('click', () => {
+            isAnimating = false;
+            t = 0; v = 0; s = 0;
+            M = parseFloat(mCartSlider.value);
+            m = parseFloat(mHangSlider.value);
+            
+            startBtn.innerText = "釋放滑車";
+            startBtn.disabled = false;
+            mCartSlider.disabled = false;
+            mHangSlider.disabled = false;
+            
+            calculatePhysics();
+            updateDashboard();
+            drawScene();
+        });
+
+        // 初始化
+        calculatePhysics();
+        drawScene();
+    </script>
+</body>
+</html>

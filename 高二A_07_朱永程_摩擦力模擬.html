@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>摩擦力模擬 | 互動物理實驗室</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .header {
+            width: 100%;
+            padding: 15px 30px;
+            background: #fff;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            display: flex;
+            align-items: center;
+            box-sizing: border-box;
+        }
+        .back-btn {
+            text-decoration: none;
+            color: #003380;
+            font-weight: bold;
+            padding: 8px 16px;
+            border: 2px solid #003380;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+        .back-btn:hover { background: #003380; color: #fff; }
+        .header h2 { margin: 0 auto; color: #333; transform: translateX(-40px); }
+        
+        .container {
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            margin: 30px 10px;
+            max-width: 950px;
+            width: 95%;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto 20px auto;
+            background-color: #eaf2f8; 
+            border: 1px solid #bdc3c7;
+            border-radius: 5px;
+        }
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            background-color: #ecf0f1;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            gap: 15px;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            flex: 1;
+            min-width: 200px;
+        }
+        .control-item { display: flex; flex-direction: column; }
+        .control-item label { font-weight: bold; margin-bottom: 5px; color: #2c3e50; }
+        
+        /* 特別標示外力拉桿，因為它可以即時調整 */
+        .live-control {
+            border: 2px dashed #3498db;
+            padding: 10px;
+            border-radius: 5px;
+            background: #e1f0fa;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 15px;
+            align-items: flex-end;
+            justify-content: center;
+            flex: 1;
+        }
+        button {
+            padding: 12px 25px;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        #startBtn { background-color: #003380; color: white; }
+        #startBtn:hover { background-color: #002255; }
+        #resetBtn { background-color: #e74c3c; color: white; }
+        #resetBtn:hover { background-color: #c0392b; }
+
+        .dashboard {
+            display: flex;
+            justify-content: space-around;
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            padding: 20px;
+            border-radius: 8px;
+            font-size: 16px;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+        .data-item span { font-weight: bold; color: #f1c40f; font-family: monospace; font-size: 1.3em;}
+        .status-badge {
+            background-color: #7f8c8d;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 1em;
+            font-weight: bold;
+        }
+        
+        footer {
+            margin-top: auto;
+            text-align: center;
+            padding: 20px;
+            width: 100%;
+            background: #fff;
+            color: #666;
+            font-size: 0.9em;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+        footer img { height: 25px; margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <a href="index.html" class="back-btn">← 返回主畫面</a>
+        <h2>摩擦力與受力分析模擬</h2>
+    </div>
+
+    <div class="container">
+        <canvas id="simCanvas" width="850" height="350"></canvas>
+
+        <div class="controls">
+            <div class="control-group">
+                <div class="control-item">
+                    <label for="mSlider">物體質量 (m): <span id="mVal">10</span> kg</label>
+                    <input type="range" id="mSlider" min="1" max="50" step="1" value="10">
+                </div>
+                <div class="control-item">
+                    <label for="muSSlider">靜摩擦係數 (μ_s): <span id="muSVal">0.40</span></label>
+                    <input type="range" id="muSSlider" min="0.1" max="0.8" step="0.05" value="0.40">
+                </div>
+                <div class="control-item">
+                    <label for="muKSlider">動摩擦係數 (μ_k): <span id="muKVal">0.25</span></label>
+                    <input type="range" id="muKSlider" min="0.05" max="0.75" step="0.05" value="0.25">
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <div class="control-item live-control">
+                    <label for="fAppSlider">推力 / 外力 (F_app) [可即時調整]: <span id="fAppVal">20</span> N</label>
+                    <input type="range" id="fAppSlider" min="0" max="200" step="1" value="20">
+                </div>
+                <div class="action-buttons" style="margin-top: 15px;">
+                    <button id="startBtn">啟動物理引擎</button>
+                    <button id="resetBtn">重置</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="dashboard">
+            <div class="data-item">實際摩擦力 (f): <span id="fricDisplay">20.0</span> N</div>
+            <div class="data-item">加速度 (a): <span id="accelDisplay">0.00</span> m/s²</div>
+            <div class="data-item">速度 (v): <span id="velDisplay">0.00</span> m/s</div>
+            <div id="statusBadge" class="status-badge">靜止狀態</div>
+        </div>
+    </div>
+
+    <footer>
+        <img src="logo.png" alt="PROnet Logo">
+        <div>Designed By PRO with Gemini 3 in Macau</div>
+        <div>&copy; 2026 PROnet. All rights reserved.</div>
+    </footer>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // 物理常數與變數
+        const g = 9.81; 
+        let m = 10;       // 質量
+        let mu_s = 0.4;   // 靜摩擦係數
+        let mu_k = 0.25;  // 動摩擦係數
+        let F_app = 20;   // 推力
+        
+        let v = 0;        // 速度
+        let x = 100;      // 絕對位置
+        let a = 0;        // 加速度
+        let f_current = 0;// 當前實際摩擦力
+        
+        let isAnimating = false;
+        let isMoving = false;
+        
+        // DOM 元素
+        const mSlider = document.getElementById('mSlider');
+        const muSSlider = document.getElementById('muSSlider');
+        const muKSlider = document.getElementById('muKSlider');
+        const fAppSlider = document.getElementById('fAppSlider');
+        
+        const mVal = document.getElementById('mVal');
+        const muSVal = document.getElementById('muSVal');
+        const muKVal = document.getElementById('muKVal');
+        const fAppVal = document.getElementById('fAppVal');
+        
+        const fricDisplay = document.getElementById('fricDisplay');
+        const accelDisplay = document.getElementById('accelDisplay');
+        const velDisplay = document.getElementById('velDisplay');
+        const statusBadge = document.getElementById('statusBadge');
+        const startBtn = document.getElementById('startBtn');
+        const resetBtn = document.getElementById('resetBtn');
+
+        // 畫向量箭頭的輔助函數
+        function drawArrow(x, y, length, angle, color, label, val) {
+            if (Math.abs(length) < 2) return; // 太小不畫
+            
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+            
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(length, 0);
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            // 箭頭
+            ctx.beginPath();
+            let arrowDir = length > 0 ? 1 : -1;
+            let end = length;
+            ctx.moveTo(end, 0);
+            ctx.lineTo(end - 10 * arrowDir, -6);
+            ctx.lineTo(end - 10 * arrowDir, 6);
+            ctx.fillStyle = color;
+            ctx.fill();
+            
+            // 文字
+            ctx.rotate(-angle); // 轉正文字
+            ctx.fillStyle = color;
+            ctx.font = 'bold 14px Arial';
+            
+            // 文字位置微調
+            if (angle === 0) { // 向右
+                ctx.fillText(`${label}=${val.toFixed(1)}N`, length + 10, 5);
+            } else if (angle === Math.PI) { // 向左
+                ctx.fillText(`${label}=${val.toFixed(1)}N`, -length - 60, -10);
+            } else if (angle === -Math.PI/2) { // 向上
+                ctx.fillText(`${label}=${val.toFixed(1)}N`, -30, -length - 10);
+            } else { // 向下
+                ctx.fillText(`${label}=${val.toFixed(1)}N`, -30, length + 20);
+            }
+            
+            ctx.restore();
+        }
+
+        function calculatePhysics() {
+            let N = m * g;              // 正向力
+            let f_s_max = mu_s * N;     // 最大靜摩擦力
+            let f_k = mu_k * N;         // 動摩擦力
+
+            if (!isMoving) {
+                // 靜止狀態判斷
+                if (F_app <= f_s_max) {
+                    // 推不動
+                    f_current = F_app;
+                    a = 0;
+                    statusBadge.innerText = `靜止 (最大靜摩擦力: ${f_s_max.toFixed(1)}N)`;
+                    statusBadge.style.backgroundColor = "#7f8c8d";
+                } else {
+                    // 突破靜摩擦力，開始滑動
+                    isMoving = true;
+                    f_current = f_k;
+                    a = (F_app - f_current) / m;
+                }
+            } else {
+                // 運動狀態判斷
+                f_current = f_k;
+                a = (F_app - f_current) / m;
+                
+                statusBadge.innerText = "滑動中 (動摩擦力)";
+                statusBadge.style.backgroundColor = "#27ae60";
+
+                // 如果減速到 0 以下，且推力不足以維持運動，則停止
+                if (v + a * (1/60) <= 0 && F_app <= f_s_max) {
+                    v = 0;
+                    a = 0;
+                    isMoving = false;
+                    f_current = F_app;
+                    statusBadge.innerText = `靜止 (最大靜摩擦力: ${f_s_max.toFixed(1)}N)`;
+                    statusBadge.style.backgroundColor = "#7f8c8d";
+                }
+            }
+
+            // 更新儀表板
+            fricDisplay.innerText = f_current.toFixed(1);
+            accelDisplay.innerText = a.toFixed(2);
+            velDisplay.innerText = v.toFixed(2);
+        }
+
+        function drawScene() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const groundY = 250;
+
+            // 1. 畫粗糙地面 (利用線條密度代表粗糙度)
+            ctx.fillStyle = '#bdc3c7';
+            ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+            ctx.strokeStyle = '#7f8c8d';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, groundY);
+            ctx.lineTo(canvas.width, groundY);
+            ctx.stroke();
+            
+            // 畫代表粗糙的斜線
+            let spacing = 20 - (mu_k * 15); // 摩擦係數越大線越密
+            for(let i = 0; i < canvas.width; i += Math.max(5, spacing)) {
+                ctx.beginPath();
+                ctx.moveTo(i, groundY);
+                ctx.lineTo(i - 10, groundY + 10);
+                ctx.strokeStyle = '#95a5a6';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            }
+
+            // 視覺縮放
+            let visualX = x % canvas.width; // 讓物體在畫布內循環移動
+            let boxSize = 40 + m; // 質量越大盒子越大
+            let boxX = visualX;
+            let boxY = groundY - boxSize;
+            let centerX = boxX + boxSize / 2;
+            let centerY = boxY + boxSize / 2;
+
+            // 2. 畫物體 (木箱)
+            ctx.fillStyle = '#e67e22';
+            ctx.fillRect(boxX, boxY, boxSize, boxSize);
+            ctx.strokeStyle = '#d35400';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(boxX, boxY, boxSize, boxSize);
+            
+            // 箱子上的標示
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 16px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${m} kg`, centerX, centerY + 5);
+
+            // 3. 畫受力分析箭頭 (動態長度，1N = 1像素)
+            let scaleForce = 0.8; 
+            
+            // 重力 (mg) - 向下
+            let W = m * g;
+            drawArrow(centerX, centerY, W * scaleForce, Math.PI/2, '#2980b9', 'W', W);
+            
+            // 正向力 (N) - 向上
+            drawArrow(centerX, boxY, W * scaleForce, -Math.PI/2, '#8e44ad', 'N', W);
+            
+            // 外力 (F_app) - 向右
+            drawArrow(boxX + boxSize, centerY, F_app * scaleForce, 0, '#e74c3c', 'F', F_app);
+            
+            // 摩擦力 (f) - 向左 (畫在底部接觸面)
+            drawArrow(boxX, groundY, f_current * scaleForce, Math.PI, '#f39c12', 'f', f_current);
+        }
+
+        function animate() {
+            if (!isAnimating) return;
+            
+            const dt = 1/60; 
+            
+            // 計算當前幀的物理狀態
+            calculatePhysics();
+            
+            // 更新速度與位置
+            if (isMoving) {
+                v += a * dt;
+                // 像素轉換：假設 1m = 50px
+                x += v * dt * 50; 
+            }
+
+            drawScene();
+
+            if (isAnimating) {
+                requestAnimationFrame(animate);
+            }
+        }
+
+        // 事件監聽
+        // 確保 mu_k 不能大於 mu_s
+        muSSlider.addEventListener('input', (e) => {
+            mu_s = parseFloat(e.target.value);
+            muSVal.innerText = mu_s.toFixed(2);
+            if (mu_k > mu_s) {
+                mu_k = mu_s;
+                muKSlider.value = mu_k;
+                muKVal.innerText = mu_k.toFixed(2);
+            }
+            if (!isAnimating) { calculatePhysics(); drawScene(); }
+        });
+
+        muKSlider.addEventListener('input', (e) => {
+            mu_k = parseFloat(e.target.value);
+            if (mu_k > mu_s) {
+                mu_k = mu_s; // 強制不超過 mu_s
+                e.target.value = mu_k;
+            }
+            muKVal.innerText = mu_k.toFixed(2);
+            if (!isAnimating) { calculatePhysics(); drawScene(); }
+        });
+
+        mSlider.addEventListener('input', (e) => {
+            m = parseFloat(e.target.value);
+            mVal.innerText = m;
+            if (!isAnimating) { calculatePhysics(); drawScene(); }
+        });
+
+        // 推力可以隨時調整
+        fAppSlider.addEventListener('input', (e) => {
+            F_app = parseFloat(e.target.value);
+            fAppVal.innerText = F_app;
+            if (!isAnimating) { calculatePhysics(); drawScene(); }
+        });
+
+        startBtn.addEventListener('click', () => {
+            if (!isAnimating) {
+                isAnimating = true;
+                startBtn.innerText = "引擎運轉中...";
+                startBtn.style.backgroundColor = "#27ae60";
+                
+                // 鎖定基本物理參數，但保留推力可調
+                mSlider.disabled = true;
+                muSSlider.disabled = true;
+                muKSlider.disabled = true;
+                
+                animate();
+            }
+        });
+
+        resetBtn.addEventListener('click', () => {
+            isAnimating = false;
+            isMoving = false;
+            v = 0; x = 100; a = 0;
+            
+            m = parseFloat(mSlider.value);
+            mu_s = parseFloat(muSSlider.value);
+            mu_k = parseFloat(muKSlider.value);
+            F_app = parseFloat(fAppSlider.value);
+            
+            startBtn.innerText = "啟動物理引擎";
+            startBtn.style.backgroundColor = "#003380";
+            startBtn.disabled = false;
+            
+            mSlider.disabled = false;
+            muSSlider.disabled = false;
+            muKSlider.disabled = false;
+            
+            calculatePhysics();
+            drawScene();
+        });
+
+        // 初始化
+        calculatePhysics();
+        drawScene();
+    </script>
+</body>
+</html>

@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>簡諧運動 (擺錘) | 互動物理實驗室</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .header {
+            width: 100%;
+            padding: 15px 30px;
+            background: #fff;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            display: flex;
+            align-items: center;
+            box-sizing: border-box;
+        }
+        .back-btn {
+            text-decoration: none;
+            color: #003380;
+            font-weight: bold;
+            padding: 8px 16px;
+            border: 2px solid #003380;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+        .back-btn:hover { background: #003380; color: #fff; }
+        .header h2 { margin: 0 auto; color: #333; transform: translateX(-40px); }
+        
+        .container {
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            margin: 30px 10px;
+            max-width: 950px;
+            width: 95%;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto 20px auto;
+            background-color: #eaf2f8; 
+            border: 1px solid #bdc3c7;
+            border-radius: 5px;
+        }
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            background-color: #ecf0f1;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            gap: 15px;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            flex: 1;
+            min-width: 200px;
+        }
+        .control-item { display: flex; flex-direction: column; }
+        .control-item label { font-weight: bold; margin-bottom: 5px; color: #2c3e50; }
+        
+        .action-buttons {
+            display: flex;
+            gap: 15px;
+            align-items: flex-end;
+            justify-content: center;
+            flex: 1;
+        }
+        button {
+            padding: 12px 25px;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        #startBtn { background-color: #003380; color: white; }
+        #startBtn:hover { background-color: #002255; }
+        #resetBtn { background-color: #e74c3c; color: white; }
+        #resetBtn:hover { background-color: #c0392b; }
+        button:disabled { background-color: #95a5a6; cursor: not-allowed; }
+
+        .dashboard {
+            display: flex;
+            justify-content: space-around;
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            padding: 20px;
+            border-radius: 8px;
+            font-size: 18px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .data-item span { font-weight: bold; color: #f1c40f; font-family: monospace; font-size: 1.2em;}
+        
+        footer {
+            margin-top: auto;
+            text-align: center;
+            padding: 20px;
+            width: 100%;
+            background: #fff;
+            color: #666;
+            font-size: 0.9em;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+        footer img { height: 25px; margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <a href="index.html" class="back-btn">← 返回主畫面</a>
+        <h2>簡諧運動 (擺錘) 與即時波形</h2>
+    </div>
+
+    <div class="container">
+        <!-- 畫布設定寬度 850，左邊畫擺錘，右邊畫波形圖 -->
+        <canvas id="simCanvas" width="850" height="400"></canvas>
+
+        <div class="controls">
+            <div class="control-group">
+                <div class="control-item">
+                    <label for="lSlider">擺長 (L): <span id="lVal">1.0</span> m</label>
+                    <input type="range" id="lSlider" min="0.5" max="2.5" step="0.1" value="1.0">
+                </div>
+                <div class="control-item">
+                    <label for="angleSlider">初始角度 (θ₀): <span id="angleVal">30</span>°</label>
+                    <input type="range" id="angleSlider" min="10" max="90" step="5" value="30">
+                </div>
+            </div>
+            
+            <div class="action-buttons">
+                <button id="startBtn">釋放擺錘</button>
+                <button id="resetBtn">重置</button>
+            </div>
+        </div>
+
+        <div class="dashboard">
+            <div class="data-item">時間 (t): <span id="timeDisplay">0.00</span> s</div>
+            <div class="data-item">理論週期 (T): <span id="periodDisplay">0.00</span> s</div>
+            <div class="data-item">即時角度 (θ): <span id="thetaDisplay">0.0</span>°</div>
+        </div>
+    </div>
+
+    <footer>
+        <img src="logo.png" alt="PROnet Logo">
+        <div>Designed By PRO with Gemini 3 in Macau</div>
+        <div>&copy; 2026 PROnet. All rights reserved.</div>
+    </footer>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // 物理常數與變數
+        const g = 9.81; 
+        let L = 1.0; 
+        let theta0 = 30 * Math.PI / 180; 
+        let theta = theta0;
+        let omega = 0; // 角速度
+        let t = 0;
+        let isAnimating = false;
+        
+        let trace = []; // 儲存時間與角度用於繪圖
+
+        // 視覺參數
+        const pxPerMeter = 120; // 1米 = 120像素
+        const pivotX = 220;     // 左側擺錘懸掛點 X
+        const pivotY = 30;      // 左側擺錘懸掛點 Y
+
+        // DOM 元素
+        const lSlider = document.getElementById('lSlider');
+        const angleSlider = document.getElementById('angleSlider');
+        const lVal = document.getElementById('lVal');
+        const angleVal = document.getElementById('angleVal');
+        const startBtn = document.getElementById('startBtn');
+        const resetBtn = document.getElementById('resetBtn');
+
+        function calculatePeriod() {
+            // 單擺週期公式：T = 2π√(L/g) 
+            // 注意：這是小角度近似公式，大角度實際週期會略大
+            let T = 2 * Math.PI * Math.sqrt(L / g);
+            document.getElementById('periodDisplay').innerText = T.toFixed(2);
+        }
+
+        function drawScene() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // ==========================================
+            // 1. 繪製左側：擺錘實體
+            // ==========================================
+            
+            // 畫懸掛頂部面板
+            ctx.fillStyle = '#7f8c8d';
+            ctx.fillRect(pivotX - 60, pivotY - 10, 120, 10);
+            
+            // 畫虛線(垂直參考線)
+            ctx.beginPath();
+            ctx.setLineDash([5, 5]);
+            ctx.moveTo(pivotX, pivotY);
+            ctx.lineTo(pivotX, pivotY + 320);
+            ctx.strokeStyle = '#bdc3c7';
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // 計算擺錘位置
+            let bobX = pivotX + L * pxPerMeter * Math.sin(theta);
+            let bobY = pivotY + L * pxPerMeter * Math.cos(theta);
+
+            // 畫繩子
+            ctx.beginPath();
+            ctx.moveTo(pivotX, pivotY);
+            ctx.lineTo(bobX, bobY);
+            ctx.strokeStyle = '#34495e';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // 畫擺錘(球)
+            ctx.beginPath();
+            ctx.arc(bobX, bobY, 18, 0, Math.PI * 2);
+            ctx.fillStyle = '#e74c3c';
+            ctx.fill();
+            ctx.strokeStyle = '#c0392b';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // ==========================================
+            // 2. 繪製右側：即時波形圖 (θ - t)
+            // ==========================================
+            
+            const graphX = 460;
+            const graphY = 30;
+            const graphW = 360;
+            const graphH = 340;
+            const originY = graphY + graphH / 2; // Y軸中心點 (角度=0)
+
+            // 畫圖表背景
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(graphX, graphY, graphW, graphH);
+            ctx.strokeStyle = '#95a5a6';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(graphX, graphY, graphW, graphH);
+
+            // 畫座標軸
+            ctx.beginPath();
+            ctx.moveTo(graphX, originY);
+            ctx.lineTo(graphX + graphW, originY); // X軸 (時間)
+            ctx.moveTo(graphX + 20, graphY);
+            ctx.lineTo(graphX + 20, graphY + graphH); // Y軸 (角度)
+            ctx.strokeStyle = '#bdc3c7';
+            ctx.stroke();
+
+            // 標示 Y 軸最大最小值
+            ctx.fillStyle = '#7f8c8d';
+            ctx.font = '12px Arial';
+            ctx.fillText('+90°', graphX + 25, graphY + 15);
+            ctx.fillText('-90°', graphX + 25, graphY + graphH - 5);
+            ctx.fillText('t', graphX + graphW - 15, originY - 10);
+
+            // 繪製軌跡
+            if (trace.length > 0) {
+                ctx.beginPath();
+                // 顯示過去 8 秒的資料
+                let timeWindow = 8; 
+                let startT = Math.max(0, t - timeWindow);
+
+                for (let i = 0; i < trace.length; i++) {
+                    let p = trace[i];
+                    if (p.t >= startT) {
+                        // 映射 t 到 X 座標 (保留 20px 邊距)
+                        let px = graphX + 20 + ((p.t - startT) / timeWindow) * (graphW - 20);
+                        // 映射 theta 到 Y 座標 (90度 = Math.PI/2，映射到半個圖表高度)
+                        let py = originY - (p.theta / (Math.PI / 2)) * (graphH / 2 - 20);
+                        
+                        if (px === graphX + 20) {
+                            ctx.moveTo(px, py);
+                        } else {
+                            ctx.lineTo(px, py);
+                        }
+                    }
+                }
+                ctx.strokeStyle = '#003380';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+        }
+
+        function updateDashboard() {
+            document.getElementById('timeDisplay').innerText = t.toFixed(2);
+            // 轉換為度數顯示
+            let degree = theta * 180 / Math.PI;
+            document.getElementById('thetaDisplay').innerText = degree.toFixed(1);
+        }
+
+        function animate() {
+            if (!isAnimating) return;
+            
+            // 使用 Euler-Cromer 方法進行數值積分
+            // 這個方法對於簡諧運動比較穩定，能量不流失
+            const dt = 1/60; 
+            
+            // 角加速度 α = -(g/L) * sin(θ)
+            let alpha = -(g / L) * Math.sin(theta);
+            
+            omega += alpha * dt;
+            theta += omega * dt;
+            t += dt;
+
+            // 記錄軌跡
+            trace.push({t: t, theta: theta});
+            // 避免記憶體過載，只保留最近的數據
+            if (trace.length > 600) trace.shift();
+
+            updateDashboard();
+            drawScene();
+
+            if (isAnimating) {
+                requestAnimationFrame(animate);
+            }
+        }
+
+        // 事件監聽
+        lSlider.addEventListener('input', (e) => {
+            L = parseFloat(e.target.value);
+            lVal.innerText = L.toFixed(1);
+            if (!isAnimating && t === 0) {
+                calculatePeriod();
+                drawScene();
+            }
+        });
+
+        angleSlider.addEventListener('input', (e) => {
+            if (!isAnimating && t === 0) {
+                let deg = parseFloat(e.target.value);
+                angleVal.innerText = deg;
+                theta0 = deg * Math.PI / 180;
+                theta = theta0;
+                updateDashboard();
+                drawScene();
+            }
+        });
+
+        startBtn.addEventListener('click', () => {
+            if (!isAnimating) {
+                isAnimating = true;
+                startBtn.innerText = "運行中...";
+                startBtn.disabled = true;
+                lSlider.disabled = true;
+                angleSlider.disabled = true;
+                
+                // 確保從當前設定重新開始
+                if (t === 0) trace = [{t: 0, theta: theta}]; 
+                animate();
+            }
+        });
+
+        resetBtn.addEventListener('click', () => {
+            isAnimating = false;
+            t = 0;
+            omega = 0;
+            L = parseFloat(lSlider.value);
+            theta0 = parseFloat(angleSlider.value) * Math.PI / 180;
+            theta = theta0;
+            trace = [];
+            
+            startBtn.innerText = "釋放擺錘";
+            startBtn.disabled = false;
+            lSlider.disabled = false;
+            angleSlider.disabled = false;
+            
+            calculatePeriod();
+            updateDashboard();
+            drawScene();
+        });
+
+        // 初始化
+        calculatePeriod();
+        updateDashboard();
+        drawScene();
+    </script>
+</body>
+</html>

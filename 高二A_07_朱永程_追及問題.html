@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>追及問題 | 互動物理實驗室</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .header {
+            width: 100%;
+            padding: 15px 30px;
+            background: #fff;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            display: flex;
+            align-items: center;
+            box-sizing: border-box;
+        }
+        .back-btn {
+            text-decoration: none;
+            color: #003380;
+            font-weight: bold;
+            padding: 8px 16px;
+            border: 2px solid #003380;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+        .back-btn:hover { background: #003380; color: #fff; }
+        .header h2 { margin: 0 auto; color: #333; transform: translateX(-40px); }
+        
+        .container {
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            margin: 30px 10px;
+            max-width: 950px;
+            width: 95%;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto 20px auto;
+            background-color: #eaf2f8; 
+            border: 1px solid #bdc3c7;
+            border-radius: 5px;
+        }
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            background-color: #ecf0f1;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            gap: 15px;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            flex: 1;
+            min-width: 200px;
+        }
+        .control-item { display: flex; flex-direction: column; }
+        .control-item label { font-weight: bold; margin-bottom: 5px; color: #2c3e50; }
+        
+        .action-buttons {
+            display: flex;
+            gap: 15px;
+            align-items: flex-end;
+            justify-content: center;
+            flex: 1;
+        }
+        button {
+            padding: 12px 25px;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        #startBtn { background-color: #003380; color: white; }
+        #startBtn:hover { background-color: #002255; }
+        #resetBtn { background-color: #e74c3c; color: white; }
+        #resetBtn:hover { background-color: #c0392b; }
+        button:disabled { background-color: #95a5a6; cursor: not-allowed; }
+
+        .dashboard {
+            display: flex;
+            justify-content: space-around;
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            padding: 20px;
+            border-radius: 8px;
+            font-size: 18px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .data-item span { font-weight: bold; color: #f1c40f; font-family: monospace; font-size: 1.2em;}
+        .success-badge {
+            background-color: #27ae60;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: bold;
+            display: none;
+        }
+        
+        footer {
+            margin-top: auto;
+            text-align: center;
+            padding: 20px;
+            width: 100%;
+            background: #fff;
+            color: #666;
+            font-size: 0.9em;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+        footer img { height: 25px; margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <a href="index.html" class="back-btn">← 返回主畫面</a>
+        <h2>追及問題 (運動學)</h2>
+    </div>
+
+    <div class="container">
+        <!-- 畫布：上半部公路，下半部 X-t 圖 -->
+        <canvas id="simCanvas" width="850" height="450"></canvas>
+
+        <div class="controls">
+            <div class="control-group" style="border-left: 4px solid #e74c3c; padding-left: 10px;">
+                <div style="color: #c0392b; font-weight: bold; margin-bottom: 5px;">🚗 目標車 (等速運動)</div>
+                <div class="control-item">
+                    <label for="dSlider">領先距離 (d): <span id="dVal">50</span> m</label>
+                    <input type="range" id="dSlider" min="10" max="150" step="10" value="50">
+                </div>
+                <div class="control-item">
+                    <label for="vbSlider">速度 (v_B): <span id="vbVal">15</span> m/s</label>
+                    <input type="range" id="vbSlider" min="5" max="30" step="1" value="15">
+                </div>
+            </div>
+
+            <div class="control-group" style="border-left: 4px solid #3498db; padding-left: 10px;">
+                <div style="color: #2980b9; font-weight: bold; margin-bottom: 5px;">🚓 追擊車 (等加速運動)</div>
+                <div class="control-item">
+                    <label for="aaSlider">加速度 (a_A): <span id="aaVal">4.0</span> m/s²</label>
+                    <input type="range" id="aaSlider" min="1.0" max="10.0" step="0.5" value="4.0">
+                    <small style="color:#7f8c8d; margin-top:3px;">(初速為 0 m/s)</small>
+                </div>
+            </div>
+            
+            <div class="action-buttons">
+                <button id="startBtn">開始追擊</button>
+                <button id="resetBtn">重置</button>
+            </div>
+        </div>
+
+        <div class="dashboard">
+            <div class="data-item">時間 (t): <span id="timeDisplay">0.00</span> s</div>
+            <div class="data-item">距離差 (Δx): <span id="deltaXDisplay">50.00</span> m</div>
+            <div class="data-item">追上預估時間: <span id="theoryTimeDisplay">0.00</span> s</div>
+            <div id="catchBadge" class="success-badge">✔ 已追上！</div>
+        </div>
+    </div>
+
+    <footer>
+        <img src="logo.png" alt="PROnet Logo">
+        <div>Designed By PRO with Gemini 3 in Macau</div>
+        <div>&copy; 2026 PROnet. All rights reserved.</div>
+    </footer>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // 物理變數
+        let d = 50;     // B車領先距離
+        let vB = 15;    // B車等速
+        let aA = 4.0;   // A車加速度 (A車初速設為0)
+        
+        let t = 0;
+        let xA = 0;
+        let xB = d;
+        let isAnimating = false;
+        let t_catch = 0; // 理論追上時間
+        let traceData = []; // 儲存軌跡供畫圖用
+
+        // 視覺參數
+        const roadY = 120;
+        const graphY = 180;
+        const graphH = 250;
+        const graphW = 750;
+        const graphX = 50;
+        
+        // 動態縮放比例 (確保追上時圖形都在畫布內)
+        let pxPerMeter = 1; 
+        let pxPerSec = 1;
+
+        // DOM 元素
+        const dSlider = document.getElementById('dSlider');
+        const vbSlider = document.getElementById('vbSlider');
+        const aaSlider = document.getElementById('aaSlider');
+        const dVal = document.getElementById('dVal');
+        const vbVal = document.getElementById('vbVal');
+        const aaVal = document.getElementById('aaVal');
+        const startBtn = document.getElementById('startBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const catchBadge = document.getElementById('catchBadge');
+
+        // 畫車子輔助函數
+        function drawCar(x, y, color, label) {
+            ctx.fillStyle = color;
+            ctx.fillRect(x, y - 20, 40, 20); // 車身
+            ctx.fillStyle = '#34495e';
+            ctx.fillRect(x + 5, y - 30, 20, 10); // 車頂
+            ctx.fillStyle = '#2c3e50';
+            ctx.beginPath(); ctx.arc(x + 10, y, 6, 0, Math.PI*2); ctx.fill(); // 左輪
+            ctx.beginPath(); ctx.arc(x + 30, y, 6, 0, Math.PI*2); ctx.fill(); // 右輪
+            
+            ctx.fillStyle = '#fff';
+            ctx.font = '12px Arial';
+            ctx.fillText(label, x + 20, y - 8);
+        }
+
+        function calculateTheory() {
+            // 解一元二次方程式: xA = xB  =>  0.5 * aA * t^2 = d + vB * t
+            // 0.5 * aA * t^2 - vB * t - d = 0
+            let a = 0.5 * aA;
+            let b = -vB;
+            let c = -d;
+            
+            // 公式解 t = (-b + sqrt(b^2 - 4ac)) / 2a
+            let discriminant = b * b - 4 * a * c;
+            if (discriminant >= 0) {
+                t_catch = (-b + Math.sqrt(discriminant)) / (2 * a);
+                document.getElementById('theoryTimeDisplay').innerText = t_catch.toFixed(2);
+                
+                // 計算追上時的距離，用來設定畫布縮放比例
+                let x_catch = d + vB * t_catch;
+                pxPerMeter = (canvas.width - 100) / (x_catch * 1.1); // 留10%邊界
+                pxPerSec = graphW / (t_catch * 1.2); // X軸時間比例
+            }
+        }
+
+        function drawScene() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // ==========================================
+            // 1. 繪製上半部：公路與實況動畫
+            // ==========================================
+            
+            // 畫馬路
+            ctx.fillStyle = '#7f8c8d';
+            ctx.fillRect(0, roadY - 40, canvas.width, 60);
+            ctx.strokeStyle = '#bdc3c7';
+            ctx.setLineDash([15, 15]);
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(0, roadY - 10);
+            ctx.lineTo(canvas.width, roadY - 10);
+            ctx.stroke();
+            ctx.setLineDash([]); // 恢復
+
+            // 畫起跑線
+            ctx.fillStyle = '#ecf0f1';
+            ctx.fillRect(45, roadY - 40, 10, 60);
+
+            // 計算螢幕上的像素位置
+            let screen_xA = 50 + xA * pxPerMeter;
+            let screen_xB = 50 + xB * pxPerMeter;
+
+            // 畫車
+            drawCar(screen_xA, roadY - 20, '#3498db', 'A'); // 追擊車 (藍)
+            drawCar(screen_xB, roadY - 20, '#e74c3c', 'B'); // 目標車 (紅)
+
+            // 標示即時距離差距
+            if (xB > xA) {
+                ctx.beginPath();
+                ctx.moveTo(screen_xA + 40, roadY - 50);
+                ctx.lineTo(screen_xB, roadY - 50);
+                ctx.strokeStyle = '#2c3e50';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                ctx.fillStyle = '#2c3e50';
+                ctx.font = '12px Arial';
+                ctx.fillText(`Δx = ${(xB - xA).toFixed(1)} m`, (screen_xA + screen_xB)/2 + 20, roadY - 55);
+            }
+
+            // ==========================================
+            // 2. 繪製下半部：X-t (位置-時間) 關係圖
+            // ==========================================
+            
+            // 圖表背景
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(graphX, graphY, graphW, graphH);
+            ctx.strokeStyle = '#bdc3c7';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(graphX, graphY, graphW, graphH);
+
+            // 網格線 (簡單標示)
+            ctx.strokeStyle = '#ecf0f1';
+            ctx.beginPath();
+            for(let i=1; i<5; i++) {
+                ctx.moveTo(graphX, graphY + i*(graphH/5));
+                ctx.lineTo(graphX + graphW, graphY + i*(graphH/5));
+            }
+            ctx.stroke();
+
+            // 坐標軸標示
+            ctx.fillStyle = '#7f8c8d';
+            ctx.font = '12px Arial';
+            ctx.fillText('x (位置)', graphX + 20, graphY + 15);
+            ctx.fillText('t (時間)', graphX + graphW - 20, graphY + graphH - 10);
+
+            let originY = graphY + graphH; // 原點 Y 坐標 (圖表左下角)
+            
+            // Y軸縮放比例 (基於追上時的總距離)
+            let max_x = d + vB * t_catch * 1.2; 
+            let graphPxPerMeter = graphH / max_x;
+
+            // 畫理論預測的虛線 (供學生參考未來軌跡)
+            if (t === 0) {
+                ctx.setLineDash([4, 4]);
+                // B車預測線 (直線)
+                ctx.beginPath();
+                ctx.moveTo(graphX, originY - d * graphPxPerMeter);
+                ctx.lineTo(graphX + t_catch*1.2*pxPerSec, originY - (d + vB * t_catch*1.2) * graphPxPerMeter);
+                ctx.strokeStyle = 'rgba(231, 76, 60, 0.4)';
+                ctx.stroke();
+
+                // A車預測線 (拋物線)
+                ctx.beginPath();
+                ctx.moveTo(graphX, originY);
+                for(let pt = 0; pt <= t_catch*1.2; pt+=0.5) {
+                    let px = 0.5 * aA * pt * pt;
+                    ctx.lineTo(graphX + pt*pxSec, originY - px * graphPxPerMeter);
+                }
+                ctx.strokeStyle = 'rgba(52, 152, 219, 0.4)';
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // 畫真實走過的軌跡
+            if (traceData.length > 0) {
+                // 畫 B 車軌跡 (紅直線)
+                ctx.beginPath();
+                ctx.moveTo(graphX, originY - traceData[0].xB * graphPxPerMeter);
+                for (let p of traceData) {
+                    ctx.lineTo(graphX + p.t * pxPerSec, originY - p.xB * graphPxPerMeter);
+                }
+                ctx.strokeStyle = '#e74c3c';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+
+                // 畫 A 車軌跡 (藍拋物線)
+                ctx.beginPath();
+                ctx.moveTo(graphX, originY - traceData[0].xA * graphPxPerMeter);
+                for (let p of traceData) {
+                    ctx.lineTo(graphX + p.t * pxPerSec, originY - p.xA * graphPxPerMeter);
+                }
+                ctx.strokeStyle = '#3498db';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+            }
+        }
+
+        function updateDashboard() {
+            document.getElementById('timeDisplay').innerText = t.toFixed(2);
+            let delta = xB - xA;
+            if (delta < 0) delta = 0;
+            document.getElementById('deltaXDisplay').innerText = delta.toFixed(2);
+        }
+
+        function animate() {
+            if (!isAnimating) return;
+            
+            const dt = 1/60; 
+            t += dt;
+            
+            // 運動學公式
+            xA = 0.5 * aA * t * t;
+            xB = d + vB * t;
+
+            traceData.push({t: t, xA: xA, xB: xB});
+
+            updateDashboard();
+            drawScene();
+
+            // 判斷是否追上
+            if (xA >= xB) {
+                isAnimating = false;
+                startBtn.innerText = "追擊結束";
+                catchBadge.style.display = "inline-block";
+                
+                // 畫出交會點標示
+                let catchPx = graphX + t * pxPerSec;
+                let max_x = d + vB * t_catch * 1.2; 
+                let originY = graphY + graphH;
+                let catchPy = originY - xA * (graphH / max_x);
+                
+                ctx.beginPath();
+                ctx.arc(catchPx, catchPy, 6, 0, Math.PI*2);
+                ctx.fillStyle = '#f1c40f';
+                ctx.fill();
+                ctx.strokeStyle = '#333';
+                ctx.stroke();
+            } else {
+                requestAnimationFrame(animate);
+            }
+        }
+
+        // 事件監聽
+        dSlider.addEventListener('input', (e) => {
+            if (t === 0) {
+                d = parseFloat(e.target.value);
+                dVal.innerText = d;
+                xB = d;
+                calculateTheory();
+                drawScene();
+            }
+        });
+
+        vbSlider.addEventListener('input', (e) => {
+            if (t === 0) {
+                vB = parseFloat(e.target.value);
+                vbVal.innerText = vB;
+                calculateTheory();
+                drawScene();
+            }
+        });
+
+        aaSlider.addEventListener('input', (e) => {
+            if (t === 0) {
+                aA = parseFloat(e.target.value);
+                aaVal.innerText = aA.toFixed(1);
+                calculateTheory();
+                drawScene();
+            }
+        });
+
+        startBtn.addEventListener('click', () => {
+            if (!isAnimating && t === 0) {
+                calculateTheory();
+                isAnimating = true;
+                startBtn.innerText = "追擊中...";
+                startBtn.disabled = true;
+                dSlider.disabled = true;
+                vbSlider.disabled = true;
+                aaSlider.disabled = true;
+                catchBadge.style.display = "none";
+                traceData = [{t: 0, xA: 0, xB: d}];
+                animate();
+            }
+        });
+
+        resetBtn.addEventListener('click', () => {
+            isAnimating = false;
+            t = 0; 
+            d = parseFloat(dSlider.value);
+            vB = parseFloat(vbSlider.value);
+            aA = parseFloat(aaSlider.value);
+            xA = 0;
+            xB = d;
+            traceData = [];
+            
+            startBtn.innerText = "開始追擊";
+            startBtn.disabled = false;
+            dSlider.disabled = false;
+            vbSlider.disabled = false;
+            aaSlider.disabled = false;
+            catchBadge.style.display = "none";
+            
+            calculateTheory();
+            updateDashboard();
+            drawScene();
+        });
+
+        // 初始化
+        calculateTheory();
+        updateDashboard();
+        drawScene();
+    </script>
+</body>
+</html>
